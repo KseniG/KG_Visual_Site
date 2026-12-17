@@ -8,3 +8,4 @@ dist/
 /vite build/
 /tsc --noEmit -p tsconfig.app.json/
 /SITE_REVIEW.md
+/reports/

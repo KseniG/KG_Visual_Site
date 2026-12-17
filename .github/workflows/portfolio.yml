@@ -18,8 +18,39 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm install --prefix tools
+      - name: Verify the dependency set
+        run: |
+          npm audit --prefix tools || true
+          npm outdated --prefix tools || true
+          npm audit --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(Object.keys(JSON.parse(s).vulnerabilities)))"
+          echo LOCKFILE_BEGIN
+          gzip -c tools/package-lock.json | base64
+          echo LOCKFILE_END
       - run: node build.js
+      - name: Check --watch in a temporary working copy
+        run: |
+          set -eu
+          node build.js --watch > "$RUNNER_TEMP/watch.log" 2>&1 &
+          watcher=$!
+          trap 'kill "$watcher" || true' EXIT
+          wait_for_build() {
+            for i in {1..100}; do
+              if [ "$(grep -c '^Готово' "$RUNNER_TEMP/watch.log" || true)" -ge "$1" ]; then return; fi
+              sleep 1
+            done
+            tail -20 "$RUNNER_TEMP/watch.log"
+            exit 1
+          }
+          wait_for_build 1
+          echo 'watch test' > public/watch-test.txt
+          wait_for_build 2
+          cmp public/watch-test.txt dist/watch-test.txt
+          rm public/watch-test.txt
+          wait_for_build 3
+          test ! -f dist/watch-test.txt
+
       - run: node audit.js dist
+        timeout-minutes: 2
       - run: node --test tools/check.test.js
       - uses: actions/upload-artifact@v4
         with:
