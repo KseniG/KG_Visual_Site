@@ -1,0 +1,41 @@
+Аудит — dist
+SEO | OK | title | Портфолио дизайнера визуальных решений
+SEO | OK | description | Графика, анимации, 3D и AI-визуалы: портфолио дизайнера визуальных решений с кейсами и контактами.
+SEO | OK | H1 | Найдено 1 — Визуальные решения, которые цепляют
+SEO | OK | og:title | Портфолио дизайнера визуальных решений
+SEO | OK | og:description | Кейсы: айдентика, афиши, мерч, 3D-рендеры, 3D-меппинг и AI-анимации.
+SEO | Проверить | og:image | отсутствует или пусто
+SEO | Проверить | og:url | отсутствует или пусто
+SEO | OK | og:type | website
+SEO | Проверить | canonical | отсутствует или пусто
+SEO | OK | alt | Изображений 11, с пустым alt 1, без атрибута 0 
+Доступность | OK | lang | ru
+Доступность | Проверить | Порядок заголовков | H4 Айдентика медиапродакшена
+Безопасность | OK | target="_blank" без явного noopener | Нет
+Безопасность | OK | HTTP-ссылки | Нет
+Доступность | Вручную | ARIA
+  Требуется ручная проверка — aria-prohibited-attr (1)
+  .grid-cols-2 — Fix all of the following: aria-label attribute is not well supported on "div" elements with no valid role attribute.
+Доступность | Вручную | Контраст текста
+  Требуется ручная проверка — color-contrast (83)
+  Градиентный фон — 69
+  Изображение — 1
+  Короткая подпись — 5
+  Перекрытие элементов — 8
+Доступность | OK | Язык документа
+Ошибки HTTP и JavaScript | Нет
+
+Производительность | начальная загрузка, 1440 × 900, без прокрутки
+Запросов: 11. Измерено: 10. Получено байт без заголовков: 22542554
+Байты ответа | Ресурс
+22142269 | ./video/ustyug.447ad310e832.mp4 (больше 1 МиБ)
+182990 | ./assets/index.92776b88c9c9.js
+109420 | ./img/site-me.311610cd4f81.webp
+31696 | ./assets/style.ae99ae0abdd9.css
+28872 | ./assets/source-sans-3-latin-wght-normal-Bo_j9asI.woff2
+27182 | ./img/cinestat-logo.c02af3455181.webp
+18496 | ./assets/source-sans-3-cyrillic-wght-normal-BMDVbyM7.woff2
+1022 | ./
+607 | ./img/kg-logo.5f84a2e5c4ca.svg
+нет данных | ./video/ossetia.68b45cb62295.mp4
+0 | ./img/kg-logo.5f84a2e5c4ca.svg

@@ -17,12 +17,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm install --prefix tools
-      - name: Verify the dependency set
-        run: |
-          echo LOCKFILE_BEGIN
-          gzip -c tools/package-lock.json | base64
-          echo LOCKFILE_END
+      - run: npm ci --prefix tools
       - run: node build.js
       - name: Check --watch in a temporary working copy
         run: |
@@ -45,7 +40,6 @@ jobs:
           rm public/watch-test.txt
           wait_for_build 3
           test ! -f dist/watch-test.txt
-
       - run: node audit.js dist
         timeout-minutes: 2
       - run: node --test tools/check.test.js

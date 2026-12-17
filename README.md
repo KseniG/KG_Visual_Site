@@ -2,13 +2,15 @@
 
 Учебная ветка `node-portfolio`. Исходники портфолио находятся в `src/`, фото и ролики в `public/`. Сборка не меняет их и не публикует сайт.
 
+Готовые примеры отчётов — [размеры до и после](reports/build.tsv) и [аудит](reports/audit.txt). Архив `KG-Visual` со свежими `dist/` и `reports/` можно скачать в разделе Artifacts последнего успешного запуска [GitHub Actions](https://github.com/KseniG/KG_Visual_Site/actions/workflows/portfolio.yml?query=branch%3Anode-portfolio). Для скачивания войди в GitHub.
+
 ## Запуск
 
-Нужны Node.js 24 и Chrome, Edge или Chromium. Открой терминал в корне проекта. Один раз установи зависимости сайта и инструментов.
+Для запуска исходников нужны Node.js 24 и Chrome, Edge или Chromium. Открой терминал в корне проекта. Один раз установи зависимости сайта и инструментов.
 
 ```powershell
 npm.cmd ci
-npm.cmd install --prefix tools
+npm.cmd ci --prefix tools
 ```
 
 Если системного браузера нет, установи Chromium командой `npm.cmd exec --prefix tools -- playwright install chromium`.
@@ -22,7 +24,7 @@ npm.cmd install --prefix tools
 | `node audit.js https://ksenig.github.io/KG_Visual_Site/` | Проверяет опубликованную версию |
 | `node --test tools/check.test.js` | Проверяет хэши, размеры, рендеринг и обнаружение ошибок. Сначала выполни сборку и аудит dist |
 
-В macOS и Linux вместо `npm.cmd` используй `npm`. Для учебной сборки нужен HTTP-сервер с корнем в `dist/`. При открытии HTML двойным щелчком браузер не загрузит модули.
+Команда учебной сборки — именно `node build.js`. Скрипт `npm run build` оставлен для штатной публикации через Vite. В macOS и Linux вместо `npm.cmd` используй `npm`. Для учебной сборки нужен HTTP-сервер с корнем в `dist/`. При открытии HTML двойным щелчком браузер не загрузит модули.
 
 ## Как читать результаты
 

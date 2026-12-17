@@ -25,6 +25,20 @@ function accessibility(result, matches, title) {
       continue
     }
     lines.push('  ' + kind + ' — ' + rule.id + ' (' + rule.nodes.length + ')')
+    if (manual.includes(rule) && rule.id === 'color-contrast') {
+      const reasons = new Map()
+      for (const node of rule.nodes) {
+        const description = node.failureSummary || ''
+        const label = description.includes('gradient') ? 'Градиентный фон'
+          : description.includes('image node') ? 'Изображение'
+          : description.includes('overlapped') ? 'Перекрытие элементов'
+          : description.includes('too short') ? 'Короткая подпись'
+          : 'Сложный фон'
+        reasons.set(label, (reasons.get(label) || 0) + 1)
+      }
+      for (const [label, count] of reasons) lines.push('  ' + label + ' — ' + count)
+      continue
+    }
     for (const node of rule.nodes) {
       lines.push('  ' + node.target.join(' ') + ' — ' + node.failureSummary?.replace(/\s+/g, ' '))
     }
