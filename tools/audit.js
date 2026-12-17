@@ -1,0 +1,93 @@
+import { chromium } from 'playwright'
+import { AxeBuilder } from '@axe-core/playwright'
+import { preview } from 'vite'
+import { mkdir, writeFile, access } from 'node:fs/promises'
+import { resolve, join } from 'node:path'
+import { inspectPage } from './dom.js'
+
+async function openBrowser() {
+  for (const channel of ['chrome', 'msedge', undefined]) {
+    try { return await chromium.launch({ channel }) }
+    catch (error) { if (!channel) throw error }
+  }
+}
+
+function accessibility(result, matches, title) {
+  const issues = result.violations.filter(rule => matches(rule.id))
+  const manual = result.incomplete.filter(rule => matches(rule.id))
+  const passed = result.passes.filter(rule => matches(rule.id))
+  const status = issues.length ? 'Проверить' : manual.length ? 'Вручную' : passed.length ? 'OK' : 'Нет данных'
+  const lines = ['Доступность | ' + status + ' | ' + title]
+  for (const rule of [...issues, ...manual]) {
+    const kind = manual.includes(rule) ? 'Требуется ручная проверка' : 'Нарушение'
+    lines.push('  ' + kind + ' — ' + rule.id + ' (' + rule.nodes.length + ')')
+    for (const node of rule.nodes) {
+      lines.push('  ' + node.target.join(' ') + ' — ' + node.failureSummary?.replace(/\s+/g, ' '))
+    }
+  }
+  return lines
+}
+
+export async function audit(target, reportPath = 'reports/audit.txt') {
+  let server, browser
+  try {
+    let url = target
+    if (!/^https?:\/\//i.test(target)) {
+      const root = resolve(target)
+      await access(join(root, 'index.html'))
+      // Локальную папку раздаём по HTTP только на этом компьютере.
+      server = await preview({
+        root, configFile: false, envFile: false, publicDir: false, appType: 'mpa',
+        build: { outDir: root }, preview: { host: '127.0.0.1', port: 4173 }
+      })
+      url = server.resolvedUrls.local[0]
+    }
+    browser = await openBrowser()
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    const page = await context.newPage()
+    const requests = []
+    const finished = new Set()
+    page.on('requestfinished', request => finished.add(request))
+    const errors = []
+    page.on('request', request => requests.push(request))
+    page.on('response', response => {
+      if (response.status() >= 400) errors.push(response.status() + ' ' + response.url())
+    })
+    page.on('pageerror', error => errors.push(error.message))
+    const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 })
+    if (!response?.ok()) throw Error('HTTP ' + response?.status() + ' — ' + target)
+    await page.waitForLoadState('load', { timeout: 15000 }).catch(() => {})
+    await page.waitForTimeout(1200)
+    // Фиксируем начальную загрузку до внедрения кода axe и без прокрутки.
+    const snapshot = requests.slice()
+    const sizes = await Promise.all(snapshot.map(async request => {
+      const size = finished.has(request) ? await request.sizes().catch(() => null) : null
+      return [size?.responseBodySize ?? null, request.url().replace(url, './')]
+    }))
+    const checks = await page.evaluate(inspectPage)
+    const result = await new AxeBuilder({ page }).analyze()
+    const measured = sizes.filter(([bytes]) => bytes !== null)
+    const bytes = measured.reduce((sum, [size]) => sum + size, 0)
+    const lines = [
+      'Аудит — ' + target,
+      ...checks,
+      ...accessibility(result, id => id.startsWith('aria-'), 'ARIA'),
+      ...accessibility(result, id => id === 'color-contrast', 'Контраст текста'),
+      ...accessibility(result, id => ['html-has-lang', 'html-lang-valid'].includes(id), 'Язык документа'),
+      'Ошибки HTTP и JavaScript | ' + (errors.join(', ') || 'Нет'),
+      '', 'Производительность | начальная загрузка, 1440 × 900, без прокрутки',
+      'Запросов: ' + sizes.length + '. Измерено: ' + measured.length + '. Получено байт без заголовков: ' + bytes,
+      'Байты ответа | Ресурс',
+      ...sizes.sort((a,b) => b[0] - a[0]).map(([size, name]) =>
+        (size ?? 'нет данных') + ' | ' + name + (size > 1024 * 1024 ? ' (больше 1 МиБ)' : ''))
+    ]
+    const text = lines.join('\n') + '\n'
+    await mkdir(resolve(reportPath, '..'), { recursive: true })
+    await writeFile(reportPath, text)
+    console.log(text)
+    return text
+  } finally {
+    await browser?.close()
+    await server?.close()
+  }
+}
