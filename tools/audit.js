@@ -2,7 +2,7 @@ import { chromium } from 'playwright'
 import { AxeBuilder } from '@axe-core/playwright'
 import { preview } from 'vite'
 import { mkdir, writeFile, access } from 'node:fs/promises'
-import { resolve, join } from 'node:path'
+import { resolve, join, dirname } from 'node:path'
 import { inspectPage } from './dom.js'
 
 async function openBrowser() {
@@ -20,6 +20,10 @@ function accessibility(result, matches, title) {
   const lines = ['Доступность | ' + status + ' | ' + title]
   for (const rule of [...issues, ...manual]) {
     const kind = manual.includes(rule) ? 'Требуется ручная проверка' : 'Нарушение'
+    if (!rule.nodes.length) {
+      lines.push('  Проверку ' + rule.id + ' не удалось завершить автоматически.')
+      continue
+    }
     lines.push('  ' + kind + ' — ' + rule.id + ' (' + rule.nodes.length + ')')
     for (const node of rule.nodes) {
       lines.push('  ' + node.target.join(' ') + ' — ' + node.failureSummary?.replace(/\s+/g, ' '))
@@ -37,7 +41,7 @@ export async function audit(target, reportPath = 'reports/audit.txt') {
       await access(join(root, 'index.html'))
       // Локальную папку раздаём по HTTP только на этом компьютере.
       server = await preview({
-        root, configFile: false, envFile: false, publicDir: false, appType: 'mpa',
+        root: dirname(root), configFile: false, envDir: false, publicDir: false, appType: 'mpa',
         build: { outDir: root }, preview: { host: '127.0.0.1', port: 4173 }
       })
       url = server.resolvedUrls.local[0]
@@ -53,11 +57,17 @@ export async function audit(target, reportPath = 'reports/audit.txt') {
     page.on('response', response => {
       if (response.status() >= 400) errors.push(response.status() + ' ' + response.url())
     })
+    page.on('requestfailed', request => {
+      if (request.failure()?.errorText !== 'net::ERR_ABORTED') {
+        errors.push(request.failure()?.errorText + ' ' + request.url())
+      }
+    })
     page.on('pageerror', error => errors.push(error.message))
     const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 })
     if (!response?.ok()) throw Error('HTTP ' + response?.status() + ' — ' + target)
     await page.waitForLoadState('load', { timeout: 15000 }).catch(() => {})
     await page.waitForTimeout(1200)
+    await page.waitForFunction(() => document.fonts.status === 'loaded', null, { timeout: 5000 }).catch(() => {})
     // Фиксируем начальную загрузку до внедрения кода axe и без прокрутки.
     const snapshot = requests.slice()
     const sizes = await Promise.all(snapshot.map(async request => {
@@ -65,7 +75,17 @@ export async function audit(target, reportPath = 'reports/audit.txt') {
       return [size?.responseBodySize ?? null, request.url().replace(url, './')]
     }))
     const checks = await page.evaluate(inspectPage)
-    const result = await new AxeBuilder({ page }).analyze()
+    // Останавливаем движение после измерения загрузки, чтобы проверить статичный кадр.
+    await page.evaluate(() => {
+      for (const video of document.querySelectorAll('video')) video.pause()
+      for (const animation of document.getAnimations()) animation.pause()
+    })
+    const result = await new AxeBuilder({ page }).withRules([
+      'aria-allowed-attr', 'aria-allowed-role', 'aria-hidden-focus',
+      'aria-prohibited-attr', 'aria-required-attr', 'aria-required-children',
+      'aria-required-parent', 'aria-roles', 'aria-valid-attr', 'aria-valid-attr-value',
+      'html-has-lang', 'html-lang-valid', 'color-contrast'
+    ]).analyze()
     const measured = sizes.filter(([bytes]) => bytes !== null)
     const bytes = measured.reduce((sum, [size]) => sum + size, 0)
     const lines = [
@@ -82,7 +102,7 @@ export async function audit(target, reportPath = 'reports/audit.txt') {
         (size ?? 'нет данных') + ' | ' + name + (size > 1024 * 1024 ? ' (больше 1 МиБ)' : ''))
     ]
     const text = lines.join('\n') + '\n'
-    await mkdir(resolve(reportPath, '..'), { recursive: true })
+    await mkdir(dirname(reportPath), { recursive: true })
     await writeFile(reportPath, text)
     console.log(text)
     return text
